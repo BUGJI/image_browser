@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, reactive, computed } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 import {
@@ -23,6 +24,8 @@ const { t } = useI18n()
 
 const roots = ref([])
 const loading = ref(false)
+// 窄窗口（含设置窗口默认宽度）改用卡片列表，避免宽表格横向滚动
+const compact = useMediaQuery('(max-width: 970px)')
 
 const dialogVisible = ref(false)
 const editingId = ref(null) // null = 新增
@@ -61,6 +64,15 @@ function statOf(rootId) {
 
 function cachePct(s) {
   return s.total ? Math.round((s.cached / s.total) * 100) : 0
+}
+
+// 表格缓存列 tooltip：原图占用 + 最近维护时间（原独立两列，避免横向溢出已合并）
+function cacheTooltip(rootId) {
+  const s = statOf(rootId)
+  return [
+    t('roots.statSrcSize', { size: formatBytes(s.srcBytes) }),
+    formatDateTime(s.lastTaskAt, t('roots.neverMaintained'))
+  ].join(' · ')
 }
 
 const totalMedia = computed(() => stats.value.reduce((a, s) => a + s.total, 0))
@@ -286,7 +298,88 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="roots" :empty-text="t('roots.emptyTable')">
+    <!-- 窄窗口：卡片列表（信息完整且不会横向滚动） -->
+    <div v-if="compact" v-loading="loading" class="root-cards">
+      <el-empty v-if="!roots.length" :description="t('roots.emptyTable')" />
+      <div v-for="(row, index) in roots" :key="row.id" class="root-card">
+        <div class="root-card-head">
+          <el-icon :size="16" class="name-icon"><FolderOpened /></el-icon>
+          <span class="root-card-name" :title="displayName(row)">{{ displayName(row) }}</span>
+          <el-tag v-if="row.type && row.type !== 'local'" size="small" type="info" effect="plain">
+            {{ typeLabel(row.type) }}
+          </el-tag>
+          <el-tag v-if="row.writable === 0" size="small" type="warning" effect="plain">
+            {{ t('roots.readOnlyTag') }}
+          </el-tag>
+          <div class="order-cell root-card-order">
+            <el-button
+              link
+              :icon="ArrowUp"
+              :disabled="index === 0 || loading"
+              :title="t('roots.moveUp')"
+              :aria-label="t('roots.moveUp')"
+              @click="moveRoot(index, -1)"
+            />
+            <el-button
+              link
+              :icon="ArrowDown"
+              :disabled="index === roots.length - 1 || loading"
+              :title="t('roots.moveDown')"
+              :aria-label="t('roots.moveDown')"
+              @click="moveRoot(index, 1)"
+            />
+          </div>
+        </div>
+
+        <p class="root-card-path" :title="row.path">{{ row.path }}</p>
+
+        <div v-if="statOf(row.id).hasCache" class="cache-state root-card-cache">
+          <div class="cache-state-row">
+            <span class="cache-state-text">
+              {{ formatCount(statOf(row.id).cached) }} /
+              {{ formatCount(statOf(row.id).total) }}
+            </span>
+            <span class="cache-state-sub">{{ formatBytes(statOf(row.id).thumbBytes) }}</span>
+          </div>
+          <el-progress
+            :percentage="cachePct(statOf(row.id))"
+            :show-text="false"
+            :stroke-width="5"
+          />
+          <div class="cache-state-sub">
+            {{ t('roots.colMedia') }} {{ formatCount(statOf(row.id).total) }} ·
+            {{ t('roots.statSrcSize', { size: formatBytes(statOf(row.id).srcBytes) }) }} ·
+            {{ formatDateTime(statOf(row.id).lastTaskAt, t('roots.neverMaintained')) }}
+          </div>
+        </div>
+        <el-tag v-else size="small" type="info" effect="plain">
+          {{ t('roots.statNoCache') }}
+        </el-tag>
+
+        <div class="root-card-actions">
+          <el-button
+            size="small"
+            type="primary"
+            plain
+            :icon="Refresh"
+            :loading="cacheRunningRootId === row.id"
+            :disabled="cacheBusy"
+            @click="updateCache(row)"
+          >
+            {{ t('roots.updateCacheNow') }}
+          </el-button>
+          <el-button size="small" :icon="Edit" @click="openEdit(row)">
+            {{ t('common.edit') }}
+          </el-button>
+          <el-button size="small" type="danger" plain :icon="Delete" @click="remove(row)">
+            {{ t('common.delete') }}
+          </el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 宽窗口：表格。合并缓存/占用/维护时间列，操作改为图标按钮，避免横向溢出 -->
+    <el-table v-else v-loading="loading" :data="roots" :empty-text="t('roots.emptyTable')">
       <el-table-column :label="t('roots.name')" min-width="140">
         <template #default="{ row }">
           <span class="name-cell">
@@ -301,16 +394,10 @@ onBeforeUnmount(() => {
           </span>
         </template>
       </el-table-column>
-      <el-table-column :label="t('roots.path')" min-width="180" show-overflow-tooltip>
+      <el-table-column :label="t('roots.path')" min-width="150" show-overflow-tooltip>
         <template #default="{ row }">{{ row.path }}</template>
       </el-table-column>
-      <el-table-column :label="t('roots.colMedia')" width="96" align="right">
-        <template #default="{ row }">
-          <span v-if="statOf(row.id).hasCache">{{ formatCount(statOf(row.id).total) }}</span>
-          <span v-else class="muted">—</span>
-        </template>
-      </el-table-column>
-      <el-table-column :label="t('roots.colCacheState')" width="150">
+      <el-table-column :label="t('roots.colCacheState')" width="170">
         <template #default="{ row }">
           <div v-if="statOf(row.id).hasCache" class="cache-state">
             <span class="cache-state-text">
@@ -321,32 +408,19 @@ onBeforeUnmount(() => {
               :show-text="false"
               :stroke-width="5"
             />
+            <el-tooltip :content="cacheTooltip(row.id)" placement="top">
+              <span class="cache-state-sub">
+                {{ formatCount(statOf(row.id).total) }} ·
+                {{ formatBytes(statOf(row.id).thumbBytes) }}
+              </span>
+            </el-tooltip>
           </div>
           <el-tag v-else size="small" type="info" effect="plain">
             {{ t('roots.statNoCache') }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column :label="t('roots.colCacheSize')" width="120" align="right">
-        <template #default="{ row }">
-          <el-tooltip
-            v-if="statOf(row.id).hasCache"
-            :content="t('roots.statSrcSize', { size: formatBytes(statOf(row.id).srcBytes) })"
-            placement="top"
-          >
-            <span>{{ formatBytes(statOf(row.id).thumbBytes) }}</span>
-          </el-tooltip>
-          <span v-else class="muted">—</span>
-        </template>
-      </el-table-column>
-      <el-table-column :label="t('roots.colLastTask')" width="170" show-overflow-tooltip>
-        <template #default="{ row }">
-          <span :class="{ muted: !statOf(row.id).lastTaskAt }">
-            {{ formatDateTime(statOf(row.id).lastTaskAt, t('roots.neverMaintained')) }}
-          </span>
-        </template>
-      </el-table-column>
-      <el-table-column :label="t('roots.order')" width="76" align="center">
+      <el-table-column :label="t('roots.order')" width="68" align="center">
         <template #default="{ $index }">
           <div class="order-cell">
             <el-button
@@ -354,6 +428,7 @@ onBeforeUnmount(() => {
               :icon="ArrowUp"
               :disabled="$index === 0 || loading"
               :title="t('roots.moveUp')"
+              :aria-label="t('roots.moveUp')"
               @click="moveRoot($index, -1)"
             />
             <el-button
@@ -361,29 +436,45 @@ onBeforeUnmount(() => {
               :icon="ArrowDown"
               :disabled="$index === roots.length - 1 || loading"
               :title="t('roots.moveDown')"
+              :aria-label="t('roots.moveDown')"
               @click="moveRoot($index, 1)"
             />
           </div>
         </template>
       </el-table-column>
-      <el-table-column :label="t('roots.actions')" width="190" align="center">
+      <el-table-column :label="t('roots.actions')" width="132" align="center">
         <template #default="{ row }">
-          <el-button
-            link
-            type="primary"
-            :icon="Refresh"
-            :loading="cacheRunningRootId === row.id"
-            :disabled="cacheBusy"
-            @click="updateCache(row)"
-          >
-            {{ t('roots.updateCacheNow') }}
-          </el-button>
-          <el-button link type="primary" :icon="Edit" @click="openEdit(row)">{{
-            t('common.edit')
-          }}</el-button>
-          <el-button link type="danger" :icon="Delete" @click="remove(row)">{{
-            t('common.delete')
-          }}</el-button>
+          <div class="row-actions">
+            <el-tooltip :content="t('roots.updateCacheNow')" placement="top">
+              <el-button
+                link
+                type="primary"
+                :icon="Refresh"
+                :loading="cacheRunningRootId === row.id"
+                :disabled="cacheBusy"
+                :aria-label="t('roots.updateCacheNow')"
+                @click="updateCache(row)"
+              />
+            </el-tooltip>
+            <el-tooltip :content="t('common.edit')" placement="top">
+              <el-button
+                link
+                type="primary"
+                :icon="Edit"
+                :aria-label="t('common.edit')"
+                @click="openEdit(row)"
+              />
+            </el-tooltip>
+            <el-tooltip :content="t('common.delete')" placement="top">
+              <el-button
+                link
+                type="danger"
+                :icon="Delete"
+                :aria-label="t('common.delete')"
+                @click="remove(row)"
+              />
+            </el-tooltip>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -469,7 +560,7 @@ onBeforeUnmount(() => {
 .stat-card {
   padding: 14px 16px;
   border: 1px solid var(--panel-border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--panel-bg);
 }
 
@@ -503,7 +594,7 @@ onBeforeUnmount(() => {
 }
 
 .name-icon {
-  color: #f0a020;
+  color: var(--app-folder-color);
 }
 
 .cache-state {
@@ -512,9 +603,87 @@ onBeforeUnmount(() => {
   gap: 4px;
 }
 
+.cache-state-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .cache-state-text {
   font-size: 12px;
   color: var(--app-text-secondary);
+}
+
+.cache-state-sub {
+  font-size: 11px;
+  color: var(--app-text-secondary);
+  line-height: 1.5;
+}
+
+/* 窄窗口卡片列表 */
+.root-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 120px;
+}
+
+.root-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-bg);
+}
+
+.root-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.root-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.root-card-order {
+  margin-left: auto;
+}
+
+.root-card-path {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--app-text-secondary);
+  font-size: 12px;
+}
+
+.root-card-cache {
+  gap: 6px;
+}
+
+.root-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 表格操作列：图标按钮水平排列 */
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 
 .muted {

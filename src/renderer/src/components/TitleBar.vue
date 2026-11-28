@@ -24,7 +24,36 @@ onBeforeUnmount(() => {
 <template>
   <header class="titlebar">
     <div class="titlebar-brand">
-      <span class="titlebar-logo">🖼️</span>
+      <span class="titlebar-logo" aria-hidden="true">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+          <rect
+            x="2.2"
+            y="3.2"
+            width="15.6"
+            height="13.6"
+            rx="3"
+            fill="var(--el-color-primary, #409eff)"
+            opacity="0.16"
+          />
+          <rect
+            x="2.2"
+            y="3.2"
+            width="15.6"
+            height="13.6"
+            rx="3"
+            stroke="var(--el-color-primary, #409eff)"
+            stroke-width="1.3"
+          />
+          <circle cx="7.2" cy="7.6" r="1.4" fill="var(--el-color-primary, #409eff)" />
+          <path
+            d="M4 14.6l3.6-4 2.6 2.7 2.2-2.2 3.6 3.5"
+            stroke="var(--el-color-primary, #409eff)"
+            stroke-width="1.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </span>
       <span class="titlebar-title">Image Browser</span>
     </div>
 
@@ -82,7 +111,8 @@ onBeforeUnmount(() => {
 }
 
 .titlebar-logo {
-  font-size: 16px;
+  display: flex;
+  align-items: center;
 }
 
 .titlebar-title {

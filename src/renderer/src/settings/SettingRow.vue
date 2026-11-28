@@ -63,4 +63,18 @@ defineProps({
   gap: 8px;
   flex: 0 0 auto;
 }
+
+/* 窄设置窗口：文字与控件上下堆叠，避免长描述被固定宽控件挤没 */
+@media (max-width: 760px) {
+  .set-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .set-control {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
 </style>

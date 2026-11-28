@@ -305,6 +305,30 @@ onBeforeUnmount(() => {
               <el-icon :size="16"><CopyDocument /></el-icon>
             </button>
           </el-tooltip>
+
+          <!-- 图片缩放：不依赖滚轮也能操作，点击百分比复位 -->
+          <div v-if="!isVideo" class="lb-zoom-group">
+            <el-tooltip :content="t('lightbox.zoomOut')" placement="bottom">
+              <button class="lb-btn" :aria-label="t('lightbox.zoomOut')" @click="zoomOut">
+                <el-icon :size="16"><ZoomOut /></el-icon>
+              </button>
+            </el-tooltip>
+            <el-tooltip :content="t('lightbox.zoomReset')" placement="bottom">
+              <button
+                class="lb-btn lb-btn-zoom-value"
+                :aria-label="t('lightbox.zoomReset')"
+                @click="resetView"
+              >
+                {{ Math.round(view.scale * 100) }}%
+              </button>
+            </el-tooltip>
+            <el-tooltip :content="t('lightbox.zoomIn')" placement="bottom">
+              <button class="lb-btn" :aria-label="t('lightbox.zoomIn')" @click="zoomIn">
+                <el-icon :size="16"><ZoomIn /></el-icon>
+              </button>
+            </el-tooltip>
+          </div>
+
           <button
             class="lb-btn"
             :title="t('lightbox.close')"
@@ -475,6 +499,31 @@ onBeforeUnmount(() => {
 .lb-btn-tag-active {
   color: var(--el-color-primary);
   background: rgba(64, 158, 255, 0.18);
+}
+
+.lb-zoom-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.lb-zoom-group .lb-btn {
+  background: transparent;
+}
+
+.lb-zoom-group .lb-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.lb-btn-zoom-value {
+  width: auto;
+  min-width: 54px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .lb-nav {

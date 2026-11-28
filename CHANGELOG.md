@@ -5,6 +5,23 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.1.6] - 2026-11-29
+
+### Added
+
+- 侧栏可折叠（`Ctrl/Cmd+B`），折叠后保留收藏与设置快捷入口；拖动右边缘可调整宽度，双击恢复默认，宽度与折叠状态均会记住。
+- 内容区顶部工具栏取代原悬浮栏，进入文档流并可自动换行，窄窗口不再遮挡图片；点击缩放图标可一键复位。
+- 灯箱新增放大 / 缩小 / 重置按钮，中间百分比可点击复位。
+- 根视图改用紧凑面包屑标题，搜索时显示「搜索关键词 + 结果数」并可一键清除。
+- `Ctrl/Cmd+F` 聚焦搜索框；设置记住上次停留页面，点击父级分类直接进入第一个子页。
+
+### Changed
+
+- ESLint 显式声明 `ElMessage` / `ElMessageBox` 全局，恢复 `no-undef` 检查，避免运行时才暴露的未定义引用。
+- 统一圆角、阴影与字体 token（含数字等宽）；暗色模式阴影加深，卡片层次更清晰。
+- 根目录设置页在 970px 以下自动切换为卡片列表，表格合并缓存列、操作改为图标按钮；设置页窄窗口下表单上下堆叠并懒加载占位。
+- 搜索始终按当前根目录匹配：发起搜索会退出收藏 / 标签视图，选择文件夹自动回到目录浏览。
+
 ## [1.1.5] - 2026-10-04
 
 ### Added
@@ -119,6 +136,7 @@
 - 首个版本，仅 Windows x64 安装包。
 - 本地图片浏览、瀑布流、目录树等基础功能。
 
+[1.1.6]: https://github.com/BUGJI/image_browser/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/BUGJI/image_browser/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/BUGJI/image_browser/compare/v1.1.0...v1.1.4
 [1.1.0]: https://github.com/BUGJI/image_browser/compare/v1.0.14...v1.1.0

@@ -163,6 +163,16 @@ const tagItems = computed(() =>
     : null
 )
 
+// 搜索前退出收藏/标签视图，避免注入列表优先于搜索结果（搜索始终按当前根目录匹配）
+function runSearch() {
+  if (favActive.value || tagActive.value) {
+    favActive.value = false
+    tagActive.value = false
+    tagsStore.leaveTag()
+  }
+  applySearch()
+}
+
 function enterFavorites() {
   const root = rootsStore.currentRoot
   if (!root) return
@@ -193,6 +203,8 @@ watch(
       favActive.value = false
       tagActive.value = false
       tagsStore.leaveTag()
+      // 选中文件夹视为退出搜索，回到普通目录浏览
+      if (searchQuery.value) clearSearch()
     }
   }
 )
@@ -305,7 +317,7 @@ onBeforeUnmount(() => {
         />
 
         <main class="app-content">
-          <!-- 悬浮栏：快速复制 + 搜索 + AI + 缩放滑块 + 通知中心 + 主题切换 -->
+          <!-- 顶部工具栏：快速复制 + 搜索 + AI + 缩放滑块 + 通知中心 + 主题切换 -->
           <Toolbar
             :quick-copy-enabled="quickCopyEnabled"
             :quick-copy-type="quickCopyType"
@@ -317,10 +329,11 @@ onBeforeUnmount(() => {
             :item-zoom="itemZoom"
             :zoom-min="ZOOM_MIN"
             :zoom-max="zoomMax"
+            :zoom-default="Math.min(1.5, zoomMax)"
             :browse-mode="browseMode"
             @toggle-quick-copy="toggleQuickCopy"
             @update:search-input="searchInput = $event"
-            @search="applySearch"
+            @search="runSearch"
             @clear-search="clearSearch"
             @update:ai-search-active="aiSearchActive = $event"
             @update:item-zoom="itemZoom = $event"
@@ -346,6 +359,7 @@ onBeforeUnmount(() => {
             :active-tag-name="activeTagInfo?.name || ''"
             :empty-text="gridEmptyText"
             :settings="gridSettings"
+            @clear-search="clearSearch"
           />
 
           <!-- 未注册任何根目录 -->
@@ -381,9 +395,11 @@ onBeforeUnmount(() => {
   position: relative;
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   background: var(--app-bg);
   color: var(--app-text);
-  /* 只保留瀑布流内部单一滚动条，避免外层再出现滚动条（工具栏绝对定位不受影响） */
+  /* 只保留瀑布流内部单一滚动条，避免外层再出现滚动条 */
   overflow: hidden;
 }
 </style>

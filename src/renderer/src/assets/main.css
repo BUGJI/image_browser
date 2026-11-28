@@ -17,6 +17,9 @@ body,
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-family: var(--app-font);
+  /* 数字表格化：计数、容量、进度等对齐更稳定 */
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 暗色模式（html.dark 由主题 store 控制） ---------- */
@@ -33,17 +36,26 @@ html.dark {
 
 /* 页面级颜色变量（组件用 Element Plus dark 变量，页面自绘区域用这些） */
 :root {
+  --app-font:
+    system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI',
+    'Microsoft YaHei', sans-serif;
   --app-bg: #ffffff;
   --app-text: #1f2329;
   --app-text-secondary: #5f6672;
   --panel-bg: #fafbfc;
   --panel-border: #e6e8eb;
   --panel-hover: #eef0f3;
-  /* 内容区左右留白：标题、横幅、瀑布流、悬浮工具栏共用，保证边缘对齐 */
+  /* 内容区左右留白：标题、工具栏、瀑布流共用，保证边缘对齐 */
   --content-gutter: 28px;
-  /* 悬浮工具栏占位高度（顶部 12px + 控件 36px），RootView 标题据此下移避免遮挡 */
-  --toolbar-reserve: 60px;
-  /* 文件夹图标色（侧栏目录树 / 根视图横幅共用） */
+  /* 圆角 / 阴影统一 token：卡片、工具栏、弹层共用 */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.16);
+  --shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.12);
+  /* 文件夹图标色（侧栏目录树 / 根视图标题共用） */
   --app-folder-color: #f7ba2a;
 }
 
@@ -86,6 +98,10 @@ html.dark {
   --panel-bg: #232426;
   --panel-border: #3a3b3d;
   --panel-hover: #2b2c2e;
+  /* 暗色下加深阴影，避免阴影在深色背景上“发灰” */
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 
 /* 滚动条：亮/暗统一风格（暗色下更柔和） */
@@ -145,9 +161,10 @@ html.dark.pure-black ::-webkit-scrollbar-thumb {
   background: #262626;
 }
 
-/* 空态占位：整块居中（主窗口无根目录 / 未选文件夹共用同一套样式） */
+/* 空态占位：在剩余空间内居中（主窗口无根目录 / 未选文件夹共用同一套样式） */
 .center-empty {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;

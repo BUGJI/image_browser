@@ -13,6 +13,8 @@ import { useWaterfallScroll } from '../utils/use-waterfall-scroll'
 import { useWaterfallActions } from '../utils/use-waterfall-actions'
 
 const { t } = useI18n()
+// 当前列表总数回传给标题行（搜索结果计数）
+const emit = defineEmits(['count-change'])
 
 /**
  * Pinterest 式瀑布流 + 虚拟滚动
@@ -91,6 +93,7 @@ const {
   priorityMode,
   deferLoad,
   scheduleIdlePump,
+  primeViewportSrcs,
   reset: resetSrcCache,
   cancelPending: cancelLoader
 } = loader
@@ -112,7 +115,7 @@ const {
 
 // 分页 / 无限滚动（实现见 utils/use-paged-images.js）：大根目录首批只取一页，
 // 滚动接近底部再追加下一页；收藏/标签/AI 结果等外部注入列表优先。
-const { loading, error, loadingMore, isSearching, load, maybeLoadMore, cancelPending } =
+const { loading, error, loadingMore, total, isSearching, load, maybeLoadMore, cancelPending } =
   usePagedImages(props, {
     initItems,
     setItems,
@@ -121,6 +124,9 @@ const { loading, error, loadingMore, isSearching, load, maybeLoadMore, cancelPen
     totalHeight,
     getScrollEl: () => scrollEl.value
   })
+
+// 结果计数：加载中先回传 null（标题行显示“搜索中”但不展示旧数字）
+watch([total, loading], ([n, busy]) => emit('count-change', busy ? null : n), { immediate: true })
 
 // 卡片交互 + 滚动处理（实现见 utils/use-waterfall-actions.js / use-waterfall-scroll.js）
 const { toggleFav, copyItem } = useWaterfallActions({
@@ -317,7 +323,13 @@ function handleItemClick(item, e) {
           type="button"
           class="waterfall-fav"
           :class="{ 'is-fav': favoritesStore.isFav(item.absPath) }"
-          :title="item.name"
+          :title="
+            favoritesStore.isFav(item.absPath) ? t('lightbox.favRemove') : t('lightbox.favAdd')
+          "
+          :aria-label="
+            favoritesStore.isFav(item.absPath) ? t('lightbox.favRemove') : t('lightbox.favAdd')
+          "
+          :aria-pressed="favoritesStore.isFav(item.absPath)"
           @click.stop="toggleFav(item)"
         >
           <el-icon :size="13">
@@ -390,19 +402,18 @@ function handleItemClick(item, e) {
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-card);
   transition: box-shadow 0.18s ease;
 }
 
 .waterfall-item:hover,
 .waterfall-item:focus-visible {
   z-index: 2;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  box-shadow: var(--shadow-hover);
 }
 
 .waterfall-item:focus-visible {
@@ -509,7 +520,8 @@ function handleItemClick(item, e) {
   pointer-events: none;
 }
 
-.waterfall-item:hover .waterfall-hover {
+.waterfall-item:hover .waterfall-hover,
+.waterfall-item:focus-visible .waterfall-hover {
   opacity: 1;
 }
 
@@ -528,7 +540,7 @@ function handleItemClick(item, e) {
   padding: 1px 6px;
   font-size: 11px;
   line-height: 16px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
   opacity: 0;
@@ -537,7 +549,8 @@ function handleItemClick(item, e) {
   text-transform: lowercase;
 }
 
-.waterfall-item:hover .waterfall-badge {
+.waterfall-item:hover .waterfall-badge,
+.waterfall-item:focus-visible .waterfall-badge {
   opacity: 1;
 }
 
@@ -557,15 +570,16 @@ function handleItemClick(item, e) {
   padding: 1px 6px;
   font-size: 11px;
   line-height: 16px;
-  border-radius: 4px;
-  background: rgba(64, 120, 255, 0.82);
+  border-radius: var(--radius-sm);
+  background: var(--el-color-primary);
   color: #fff;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.18s ease;
 }
 
-.waterfall-item:hover .waterfall-text-badge {
+.waterfall-item:hover .waterfall-text-badge,
+.waterfall-item:focus-visible .waterfall-text-badge {
   opacity: 1;
 }
 
@@ -588,7 +602,7 @@ function handleItemClick(item, e) {
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: rgba(0, 0, 0, 0.35);
   color: #fff;
   cursor: pointer;
@@ -605,6 +619,7 @@ function handleItemClick(item, e) {
 }
 
 .waterfall-item:hover .waterfall-fav,
+.waterfall-item:focus-visible .waterfall-fav,
 .waterfall-item:focus-within .waterfall-fav {
   opacity: 1;
 }

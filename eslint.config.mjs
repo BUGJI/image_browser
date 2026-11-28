@@ -56,12 +56,15 @@ export default [
   {
     files: ['src/renderer/**/*.{js,vue}'],
     languageOptions: {
-      globals: { ...globals.browser }
+      // 函数式组件 API 由 unplugin-auto-import 在构建期注入；显式声明后保留 no-undef，
+      // 可及时发现「引用了未定义函数」这类构建不会报错、运行时才崩溃的问题。
+      globals: {
+        ...globals.browser,
+        ElMessage: 'readonly',
+        ElMessageBox: 'readonly'
+      }
     },
     rules: {
-      // 渲染层大量 API（ref/computed/ElMessage/图标组件等）由 unplugin-auto-import
-      // 在构建期注入，ESLint 静态分析看不到，故关闭 no-undef 交给 Vue 编译器与构建兜底。
-      'no-undef': 'off',
       'vue/multi-word-component-names': 'off'
     }
   },

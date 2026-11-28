@@ -1,12 +1,14 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import NotificationPanel from './NotificationPanel.vue'
 import { useThemeStore } from '../stores/theme'
 
 /**
- * 悬浮工具栏：快速复制 + 搜索 + AI 开关 + 缩放 + 浏览模式 + 通知中心 + 主题切换。
- * 所有可变状态由 App 持有，这里通过 props 读、通过事件写回（双向用 update:*）。
+ * 内容区顶部工具栏：快速复制 + 搜索 + AI 开关 + 缩放 + 浏览模式 + 通知中心 + 主题切换。
+ * 占据文档流（窄窗口自动换行），不再悬浮遮挡图片；可变状态由 App 持有，
+ * 这里通过 props 读、通过事件写回（双向用 update:*）。
  */
 const props = defineProps({
   quickCopyEnabled: { type: Boolean, default: false },
@@ -21,6 +23,8 @@ const props = defineProps({
   itemZoom: { type: Number, default: 1.5 },
   zoomMin: { type: Number, default: 0.5 },
   zoomMax: { type: Number, default: 2 },
+  // 缩放重置值（默认 1.5；开启记忆缩放后仍以 1.5 为重置基准）
+  zoomDefault: { type: Number, default: 1.5 },
   // 浏览模式：waterfall = 瀑布流；rect = 矩形
   browseMode: { type: String, default: 'waterfall' }
 })
@@ -39,9 +43,26 @@ const emit = defineEmits([
 const { t } = useI18n()
 const themeStore = useThemeStore()
 
+// 搜索框聚焦（Ctrl/Cmd+F）；Esc 清空由输入框自身处理
+const searchRef = ref(null)
+useEventListener(window, 'keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'f') return
+  // 灯箱 / 弹窗打开时不抢占焦点
+  if (document.querySelector('.lightbox-mask, .el-overlay')) return
+  e.preventDefault()
+  searchRef.value?.focus?.()
+  searchRef.value?.select?.()
+})
+
 const quickCopyLabel = computed(() =>
   t(props.quickCopyType === 'file' ? 'lightbox.copyFileAction' : 'lightbox.copyImageAction')
 )
+
+function resetZoom() {
+  emit('update:itemZoom', props.zoomDefault)
+  emit('save-zoom')
+}
+
 const browseModeTip = computed(() =>
   t('app.browseModeTip', {
     mode: t(props.browseMode === 'rect' ? 'app.browseModeRect' : 'app.browseModeWaterfall')
@@ -50,7 +71,7 @@ const browseModeTip = computed(() =>
 </script>
 
 <template>
-  <div class="floating-toolbar">
+  <div class="content-toolbar">
     <!-- 快速复制开关：开启后点击图片直接复制，不进灯箱 -->
     <el-tooltip
       :content="t('app.quickCopyTip', { type: quickCopyLabel })"
@@ -70,6 +91,7 @@ const browseModeTip = computed(() =>
     <!-- 图片搜索（回车触发，支持 * ? 通配符） -->
     <div class="toolbar-search">
       <el-input
+        ref="searchRef"
         :model-value="searchInput"
         :placeholder="t('app.searchImages')"
         :disabled="searchDisabled"
@@ -78,6 +100,7 @@ const browseModeTip = computed(() =>
         class="search-input"
         @update:model-value="emit('update:searchInput', $event)"
         @keyup.enter="emit('search')"
+        @keydown.esc="emit('clear-search')"
         @clear="emit('clear-search')"
       >
         <template #prefix>
@@ -101,10 +124,19 @@ const browseModeTip = computed(() =>
     </div>
 
     <div class="toolbar-pill zoom-control">
-      <el-tooltip :content="t('app.zoomTip')" placement="bottom" :show-after="200">
-        <span class="zoom-icon"
-          ><el-icon :size="14"><Picture /></el-icon
-        ></span>
+      <el-tooltip
+        :content="t('app.zoomTip') + ' · ' + t('app.zoomResetTip')"
+        placement="bottom"
+        :show-after="200"
+      >
+        <button
+          type="button"
+          class="zoom-icon"
+          :aria-label="t('app.zoomResetTip')"
+          @click="resetZoom"
+        >
+          <el-icon :size="14"><Picture /></el-icon>
+        </button>
       </el-tooltip>
       <el-slider
         :model-value="itemZoom"
@@ -154,18 +186,18 @@ const browseModeTip = computed(() =>
 </template>
 
 <style scoped>
-/* 悬浮栏：绝对定位悬浮在内容右上角，不占文档流空间 */
-.floating-toolbar {
-  position: absolute;
-  top: 12px;
-  right: 0;
+/* 内容区顶部工具栏：占据文档流，窄窗口自动换行，不再悬浮遮挡内容 */
+.content-toolbar {
+  position: relative;
   z-index: 20;
+  flex-shrink: 0;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
-  /* 与标题/横幅/瀑布流共用同一留白，保证右边缘对齐 */
-  padding: 0 var(--content-gutter) 0 0;
+  /* 与标题/瀑布流共用同一留白，保证左右边缘对齐 */
+  padding: 10px var(--content-gutter) 0;
   pointer-events: none;
 }
 
@@ -179,7 +211,7 @@ const browseModeTip = computed(() =>
 }
 
 .search-input :deep(.el-input__wrapper) {
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   min-height: 36px;
   height: 36px;
   background: var(--panel-bg);
@@ -194,7 +226,7 @@ const browseModeTip = computed(() =>
   font-size: 12px;
 }
 
-/* 悬浮栏内的胶囊控件（快速复制 / AI 开关 / 缩放）共用外观 */
+/* 工具栏内的胶囊控件（快速复制 / AI 开关 / 缩放）共用外观 */
 .toolbar-pill {
   pointer-events: auto;
   display: flex;
@@ -203,9 +235,9 @@ const browseModeTip = computed(() =>
   height: 36px;
   padding: 0 12px;
   border: 1px solid var(--panel-border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--panel-bg);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-card);
 }
 
 /* 快速复制开关 */
@@ -264,8 +296,16 @@ const browseModeTip = computed(() =>
 .zoom-icon {
   display: flex;
   align-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
   color: var(--app-text-secondary);
+  cursor: pointer;
   flex-shrink: 0;
+}
+
+.zoom-icon:hover {
+  color: var(--el-color-primary);
 }
 
 .zoom-slider {
@@ -273,7 +313,7 @@ const browseModeTip = computed(() =>
   margin: 0;
 }
 
-/* 窄窗口：收紧工具栏（隐藏文字标签、收窄搜索/缩放），避免溢出到标题区 */
+/* 窄窗口：收紧工具栏（隐藏文字标签、收窄搜索/缩放），避免溢出 */
 @media (max-width: 1000px) {
   .quick-copy-label,
   .ai-search-label {
@@ -310,11 +350,11 @@ const browseModeTip = computed(() =>
   align-items: center;
   justify-content: center;
   border: 1px solid var(--panel-border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--panel-bg);
   color: var(--app-text-secondary);
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-card);
   transition:
     color 0.2s,
     border-color 0.2s;

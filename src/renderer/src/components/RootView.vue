@@ -1,12 +1,21 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Folder, StarFilled, CollectionTag } from '@element-plus/icons-vue'
+import {
+  ArrowRight,
+  Close,
+  CollectionTag,
+  Folder,
+  FolderOpened,
+  Search,
+  StarFilled
+} from '@element-plus/icons-vue'
 import WaterfallGrid from './WaterfallGrid.vue'
 
 /**
- * 根目录浏览区：标题 + 文件夹/收藏/标签横幅 + 瀑布流。
+ * 根目录浏览区：紧凑面包屑标题 + 瀑布流。
  * 业务状态（当前视图、图片列表）由 App 传入；瀑布流外观参数打包在 settings。
+ * 收藏 / 标签 / 搜索的结果数量通过瀑布流 count-change 事件回填到标题行。
  */
 const { t } = useI18n()
 
@@ -29,59 +38,101 @@ const props = defineProps({
   settings: { type: Object, required: true }
 })
 
-// 顶部横幅：文件夹 / 收藏 / 标签三种视图共用同一套结构，仅图标、标题、副标题不同
-const banner = computed(() => {
+defineEmits(['clear-search'])
+
+// 收藏 / 标签 / 文件夹三种视图共用同一条面包屑：仅图标、名称、数量不同
+const crumb = computed(() => {
+  if (props.isSearching) return null
   if (props.favActive) {
     return {
       icon: StarFilled,
-      iconClass: 'fav-banner-icon',
+      iconClass: 'is-fav',
       name: t('app.myFavorites'),
-      meta: `${t('app.favBannerRoot', { name: props.rootName })} · ${t('app.favCount', {
-        n: props.favoritesCount
-      })}`
+      count: props.favoritesCount
     }
   }
   if (props.tagActive) {
     return {
       icon: CollectionTag,
-      iconClass: 'tag-banner-icon',
+      iconClass: 'is-tag',
       name: props.activeTagName,
-      meta: `${t('app.favBannerRoot', { name: props.rootName })} · ${t('app.favCount', {
-        n: props.tagItems?.length ?? 0
-      })}`
+      count: props.tagItems?.length ?? 0
     }
   }
-  if (props.selectedFolder && !props.isSearching) {
-    return {
-      icon: Folder,
-      iconClass: '',
-      name: props.selectedFolder.name,
-      meta: props.selectedFolder.path
-    }
+  // 选中的就是根目录本身时不再重复显示（避免「根 ▸ 根」）
+  if (props.selectedFolder && props.selectedFolder.path !== props.rootPath) {
+    return { icon: Folder, iconClass: '', name: props.selectedFolder.name, count: null }
   }
   return null
 })
+
+// 第二行辅助信息：文件夹显示完整路径，收藏/标签显示所属根，搜索说明范围
+const headerPath = computed(() => {
+  if (props.isSearching) return t('app.searchScope')
+  if (props.favActive || props.tagActive) return props.rootPath
+  if (props.selectedFolder) return props.selectedFolder.path
+  return props.rootPath
+})
+
+const showGrid = computed(
+  () => !!(props.selectedFolder || props.isSearching || props.favActive || props.tagActive)
+)
+
+// 搜索结果数：瀑布流加载完成后回填；换搜索词/换根目录时先清空，避免显示上一次的数字
+const resultCount = ref(null)
+watch(
+  () => [props.searchQuery, props.rootId],
+  () => {
+    resultCount.value = null
+  }
+)
 </script>
 
 <template>
   <div class="root-view">
-    <div class="root-header">
-      <div class="root-header-main">
-        <h2 class="root-title">{{ rootName }}</h2>
-        <p class="root-path">{{ rootPath }}</p>
+    <header class="root-header">
+      <div class="root-crumb">
+        <el-icon :size="16" class="root-crumb-icon"><FolderOpened /></el-icon>
+        <span class="root-crumb-root" :title="rootName">{{ rootName }}</span>
+
+        <template v-if="crumb">
+          <el-icon :size="12" class="root-crumb-sep"><ArrowRight /></el-icon>
+          <el-icon :size="15" class="root-crumb-current-icon" :class="crumb.iconClass">
+            <component :is="crumb.icon" />
+          </el-icon>
+          <span class="root-crumb-current" :title="crumb.name">{{ crumb.name }}</span>
+          <span v-if="crumb.count != null" class="root-crumb-count">
+            {{ t('app.favCount', { n: crumb.count }) }}
+          </span>
+        </template>
+
+        <template v-if="isSearching">
+          <el-icon :size="12" class="root-crumb-sep"><ArrowRight /></el-icon>
+          <span class="root-search-chip">
+            <el-icon :size="13"><Search /></el-icon>
+            <span class="root-search-text" :title="searchQuery">
+              {{ t('app.searchSummary', { query: searchQuery }) }}
+            </span>
+            <span v-if="resultCount != null" class="root-crumb-count">
+              {{ t('app.favCount', { n: resultCount }) }}
+            </span>
+            <button
+              type="button"
+              class="root-search-clear"
+              :title="t('app.clearSearch')"
+              :aria-label="t('app.clearSearch')"
+              @click="$emit('clear-search')"
+            >
+              <el-icon :size="12"><Close /></el-icon>
+            </button>
+          </span>
+        </template>
       </div>
-    </div>
+      <p class="root-path" :title="headerPath">{{ headerPath }}</p>
+    </header>
+
     <div class="root-body">
-      <div v-if="banner" class="folder-banner">
-        <el-icon :size="18" class="folder-banner-icon" :class="banner.iconClass">
-          <component :is="banner.icon" />
-        </el-icon>
-        <div class="folder-banner-text">
-          <h3 class="folder-banner-name">{{ banner.name }}</h3>
-          <p class="folder-banner-path">{{ banner.meta }}</p>
-        </div>
-      </div>
-      <div v-if="selectedFolder || isSearching || favActive || tagActive" class="folder-body">
+      <div v-if="showGrid" class="folder-body">
         <WaterfallGrid
           :root-id="rootId"
           :folder-path="selectedFolder?.path || ''"
@@ -91,6 +142,7 @@ const banner = computed(() => {
           :tag-items="tagItems"
           :empty-text="emptyText"
           v-bind="settings"
+          @count-change="resultCount = $event"
         />
       </div>
       <div v-else class="center-empty">
@@ -104,26 +156,126 @@ const banner = computed(() => {
 
 <style scoped>
 .root-view {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .root-header {
-  /* 顶部留出悬浮工具栏的空间，避免标题被遮挡（高度见 --toolbar-reserve） */
-  padding: var(--toolbar-reserve) var(--content-gutter) 12px;
+  flex-shrink: 0;
+  padding: 6px var(--content-gutter) 10px;
 }
 
-.root-title {
-  margin: 0 0 4px;
-  font-size: 22px;
+.root-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.root-crumb-icon {
+  flex-shrink: 0;
+  color: var(--app-folder-color);
+}
+
+.root-crumb-root {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.root-crumb-sep {
+  flex-shrink: 0;
+  color: var(--app-text-secondary);
+  opacity: 0.7;
+}
+
+.root-crumb-current-icon {
+  flex-shrink: 0;
+  color: var(--app-folder-color);
+}
+
+.root-crumb-current-icon.is-fav {
+  color: #ffd04b;
+}
+
+.root-crumb-current-icon.is-tag {
+  color: var(--el-color-primary);
+}
+
+.root-crumb-current {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.root-crumb-count {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--panel-hover);
+  color: var(--app-text-secondary);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* 搜索态：胶囊内展示关键词、结果数与清除按钮 */
+.root-search-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 2px 4px 2px 9px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-pill);
+  background: var(--panel-bg);
+  color: var(--app-text-secondary);
+  font-size: 12px;
+}
+
+.root-search-text {
+  min-width: 0;
+  max-width: 38vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.root-search-clear {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--app-text-secondary);
+  cursor: pointer;
+}
+
+.root-search-clear:hover {
+  background: var(--panel-hover);
+  color: var(--app-text);
 }
 
 .root-path {
-  margin: 0;
+  margin: 4px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--app-text-secondary);
-  font-size: 13px;
-  word-break: break-all;
+  font-size: 12px;
 }
 
 .root-body {
@@ -132,42 +284,6 @@ const banner = computed(() => {
   flex-direction: column;
   min-height: 0;
   padding: 0 var(--content-gutter) 24px;
-}
-
-.folder-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--panel-border);
-  border-radius: 10px;
-  background: var(--panel-bg);
-  margin-bottom: 12px;
-}
-
-.folder-banner-icon {
-  color: var(--app-folder-color);
-  flex-shrink: 0;
-}
-
-.tag-banner-icon {
-  color: var(--el-color-primary);
-}
-
-.folder-banner-text {
-  min-width: 0;
-}
-
-.folder-banner-name {
-  margin: 0;
-  font-size: 16px;
-}
-
-.folder-banner-path {
-  margin: 2px 0 0;
-  color: var(--app-text-secondary);
-  font-size: 12px;
-  word-break: break-all;
 }
 
 .folder-body {

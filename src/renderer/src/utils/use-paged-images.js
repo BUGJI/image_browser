@@ -21,6 +21,8 @@ export function usePagedImages(props, deps) {
   const error = ref('')
   const hasMore = ref(false)
   const loadingMore = ref(false)
+  // 当前列表总图片数（搜索结果计数用；注入列表为数组长度）
+  const total = ref(0)
   let loadedOffset = 0 // 已加载条数（下一页 offset）
   let loadToken = 0 // 请求代次：换目录/换搜索时作废在途请求
 
@@ -48,6 +50,7 @@ export function usePagedImages(props, deps) {
       loadToken++
       hasMore.value = false
       loadingMore.value = false
+      total.value = injected.length
       setItems(initItems(injected))
       totalHeight.value = 0
       await nextTick()
@@ -59,6 +62,7 @@ export function usePagedImages(props, deps) {
       loadToken++
       hasMore.value = false
       loadingMore.value = false
+      total.value = 0
       setItems([])
       totalHeight.value = 0
       return
@@ -70,10 +74,12 @@ export function usePagedImages(props, deps) {
     hasMore.value = false
     loadingMore.value = false
     loadedOffset = 0
+    total.value = 0
     try {
       const page = await fetchPage(0)
       if (token !== loadToken) return
       loadedOffset = page.items.length
+      total.value = page.total
       setItems(initItems(page.items))
       hasMore.value = loadedOffset < page.total
       await nextTick()
@@ -103,6 +109,7 @@ export function usePagedImages(props, deps) {
       }
       appendItems(initItems(page.items))
       loadedOffset += page.items.length
+      total.value = page.total
       hasMore.value = loadedOffset < page.total
     } catch {
       /* 忽略：保留已加载内容 */
@@ -142,6 +149,7 @@ export function usePagedImages(props, deps) {
     error,
     hasMore,
     loadingMore,
+    total,
     isSearching,
     load,
     loadMore,

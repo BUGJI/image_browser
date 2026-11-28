@@ -77,6 +77,7 @@ function handleNodeClick(data) {
       node-key="id"
       :props="{ label: 'label', children: 'children' }"
       default-expand-all
+      :expand-on-click-node="false"
       highlight-current
       @node-click="handleNodeClick"
     >
@@ -122,6 +123,6 @@ function handleNodeClick(data) {
 
 :deep(.el-tree-node__content) {
   height: 34px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 </style>

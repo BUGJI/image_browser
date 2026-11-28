@@ -180,6 +180,7 @@ export function createSettingsWindow() {
   }
 
   settingsWindow = new BrowserWindow({
+    // 默认宽度下根目录页使用卡片列表；窗口拉宽到 970px 以上自动切换为表格
     width: 860,
     height: 620,
     minWidth: 700,

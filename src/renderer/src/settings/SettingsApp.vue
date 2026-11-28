@@ -128,23 +128,52 @@ const pageMap = {
   about: AboutPage
 }
 
+// 记住上次停留的设置页，重新打开设置窗口时回到原处
+const PAGE_STORAGE_KEY = 'settings-page'
 const currentKey = ref('general')
 const currentPage = computed(() => pageMap[currentKey.value] ?? GeneralPage)
 
-function onNodeClick(data) {
-  if (!data.children) {
-    currentKey.value = data.id
+watch(currentKey, (key) => {
+  try {
+    localStorage.setItem(PAGE_STORAGE_KEY, key)
+  } catch {
+    /* ignore */
   }
+})
+
+function onNodeClick(data) {
+  if (data.children) {
+    // 点击父级分类：直接打开其第一个可见子页，而不是“点了没反应”
+    const first = data.children.find((c) => !c.hidden)
+    if (first) currentKey.value = first.id
+    return
+  }
+  currentKey.value = data.id
 }
 
 onMounted(async () => {
-  // 跟随全局主题（主窗口悬浮栏切换后同步）；先加载动画开关（主题过渡依赖它）
-  await animationsStore.load()
+  // 主题优先应用（主进程繁忙时避免设置窗口先亮后暗），再加载动画/语言/动图设置
   themeStore.load()
   localeStore.load()
+  await animationsStore.load()
   await gifStore.load()
   showTest.value = (await window.api.getSetting('showTest', 'false')) === 'true'
   showHidden.value = (await window.api.getSetting('showHidden', 'false')) === 'true'
+
+  // 恢复上次页面；隐藏页在对应开关关闭时回退到常规
+  try {
+    const saved = localStorage.getItem(PAGE_STORAGE_KEY)
+    if (saved && Object.hasOwn(pageMap, saved)) currentKey.value = saved
+  } catch {
+    /* ignore */
+  }
+  if (
+    (currentKey.value === 'ai-search' && !showHidden.value) ||
+    (currentKey.value === 'test' && !showTest.value)
+  ) {
+    currentKey.value = 'general'
+  }
+
   offSettingsChanged = window.api.onSettingsChanged((payload) => {
     themeStore.onSettingsChanged(payload)
     localeStore.onSettingsChanged(payload)
@@ -176,7 +205,15 @@ onBeforeUnmount(() => {
       <NotificationHost />
 
       <main class="settings-content">
-        <component :is="currentPage" />
+        <Suspense>
+          <component :is="currentPage" :key="currentKey" />
+          <template #fallback>
+            <div class="page-loading">
+              <el-icon class="is-loading" :size="22"><Loading /></el-icon>
+              <span>{{ t('common.loading') }}</span>
+            </div>
+          </template>
+        </Suspense>
       </main>
     </div>
   </el-config-provider>
@@ -197,6 +234,24 @@ onBeforeUnmount(() => {
   color: var(--app-text);
   padding: 28px 32px;
 }
+
+/* 懒加载页面的占位，避免切换时内容区闪白 */
+.page-loading {
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--app-text-secondary);
+  font-size: 13px;
+}
+
+/* 窄窗口收紧内容留白，给表单/卡片更多宽度 */
+@media (max-width: 760px) {
+  .settings-content {
+    padding: 20px 16px;
+  }
+}
 </style>
 
 <style>
@@ -205,6 +260,11 @@ onBeforeUnmount(() => {
 .settings-app .settings-content .page {
   max-width: 720px;
   margin-inline: auto;
+}
+
+/* 设置卡片与主界面卡片统一圆角 */
+.settings-app .el-card {
+  border-radius: var(--radius-lg);
 }
 
 .settings-app .settings-content .page.page--wide {

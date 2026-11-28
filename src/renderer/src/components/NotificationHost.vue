@@ -25,7 +25,12 @@ function onCancel(n) {
 
 <template>
   <Teleport to="body">
-    <div class="notify-host" :class="{ 'no-notify-anim': !animations.animNotify }">
+    <div
+      class="notify-host"
+      :class="{ 'no-notify-anim': !animations.animNotify }"
+      role="status"
+      aria-live="polite"
+    >
       <TransitionGroup name="notify-pop">
         <div v-for="n in store.popups" :key="n.id" class="notify-card" :class="`notify-${n.type}`">
           <div class="notify-head">
@@ -102,20 +107,14 @@ function onCancel(n) {
 
 .notify-card {
   pointer-events: auto;
-  background: #fff;
-  border: 1px solid #e6e8eb;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
   border-left: 3px solid var(--el-color-info);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 10px 12px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-pop);
   font-size: 13px;
-  color: #1f2329;
-}
-
-html.dark .notify-card {
-  background: #232426;
-  border-color: #3a3b3d;
-  color: #e5e6eb;
+  color: var(--app-text);
 }
 
 .notify-card.notify-info {
@@ -170,13 +169,9 @@ html.dark .notify-card {
 
 .notify-msg {
   margin-top: 6px;
-  color: #606266;
+  color: var(--app-text-secondary);
   word-break: break-all;
   line-height: 1.5;
-}
-
-html.dark .notify-msg {
-  color: #a8abb2;
 }
 
 .notify-progress-row {
