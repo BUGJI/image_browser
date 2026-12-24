@@ -1,3 +1,5 @@
+> 更新：此项目较为过时，建议查看我的新项目 [BUGJI/Imagin](https://github.com/BUGJI/Imagin)
+
 # Image Browser
 
 本地 / 远程图片浏览器，主打直观、流畅的浏览体验。
